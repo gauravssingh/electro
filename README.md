@@ -200,6 +200,31 @@ Test coverage includes:
 - SQLite WAL migrations and time-series queries.
 - Frontend API route security and payload sanitization.
 
+### Browser end-to-end tests
+
+The browser suite runs Electro against a temporary SQLite database and a fake local meter poller. It does not use ELNet credentials or call the live meter.
+
+```bash
+./.venv/bin/pip install -r requirements-e2e.txt
+./.venv/bin/python -m playwright install chromium
+./.venv/bin/pytest -m e2e e2e -v
+```
+
+These tests cover dashboard loading, stale telemetry messaging, manual refresh, and changing the analytics range, including the isolated zero-balance forecast regression. Standard unit and API integration tests do not require Playwright.
+
+### Development and deployment flow
+
+Develop on a feature branch and open a pull request to `main`. GitHub Actions runs the backend and browser suites on feature branch pushes and pull requests. Configure the `main` branch ruleset to require the `Backend tests` and `Browser E2E` checks before merge.
+
+After a successful merge, the agent can deploy the main checkout on the Mac with:
+
+```bash
+git switch main
+./scripts/deploy_main.sh
+```
+
+The deploy script requires a clean `main` checkout, fast-forwards from `origin/main`, installs production requirements, restarts the `com.gauravs.electro` LaunchAgent, and waits for `/healthz`. The application applies pending database migrations at startup. Keep development work in a separate feature worktree so deployment never switches or overwrites active edits.
+
 ---
 
 ## 📑 Discovered Upstream Endpoints

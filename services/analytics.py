@@ -407,6 +407,36 @@ def compute_balance_forecast(
             except (ValueError, TypeError):
                 pass
 
+    # Ignore isolated balance glitches that immediately return to the prior
+    # level. The meter has been observed reporting a one-snapshot zero between
+    # two identical balances; counting the resulting drop as usage can dominate
+    # the whole forecast window.
+    filtered_points = []
+    for i, point in enumerate(valid_points):
+        if 0 < i < len(valid_points) - 1:
+            prev_point = valid_points[i - 1]
+            next_point = valid_points[i + 1]
+            prev_gap = (point["timestamp"] - prev_point["timestamp"]).total_seconds()
+            next_gap = (next_point["timestamp"] - point["timestamp"]).total_seconds()
+            neighbor_delta = abs(next_point["balance"] - prev_point["balance"])
+            neighbor_balance = max(abs(prev_point["balance"]), abs(next_point["balance"]))
+            return_tolerance = max(1.0, neighbor_balance * 0.001)
+            outlier_threshold = max(25.0, neighbor_balance * 0.1)
+
+            is_isolated_spike = (
+                0 < prev_gap <= 300
+                and 0 < next_gap <= 300
+                and neighbor_delta <= return_tolerance
+                and abs(point["balance"] - (prev_point["balance"] + next_point["balance"]) / 2.0)
+                > outlier_threshold
+            )
+            if is_isolated_spike:
+                continue
+
+        filtered_points.append(point)
+
+    valid_points = filtered_points
+
     if len(valid_points) < 2:
         curr_bal = valid_points[-1]["balance"] if valid_points else None
         return {
