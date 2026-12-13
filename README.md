@@ -214,16 +214,19 @@ These tests cover dashboard loading, stale telemetry messaging, manual refresh, 
 
 ### Development and deployment flow
 
-Develop on a feature branch and open a pull request to `main`. GitHub Actions runs the backend and browser suites on feature branch pushes and pull requests. Configure the `main` branch ruleset to require the `Backend tests` and `Browser E2E` checks before merge.
+Develop on a feature branch and open a pull request to `main`. GitHub Actions runs the backend and browser suites on feature branch pushes and pull requests. The active `main` ruleset requires a pull request and passing `Backend tests` and `Browser E2E` checks before merge.
 
-After a successful merge, the agent can deploy the main checkout on the Mac with:
+### Automatic macOS deployment
+
+Install the local deployment watcher once from the repository checkout:
 
 ```bash
-git switch main
-./scripts/deploy_main.sh
+./scripts/install_auto_deploy.sh
 ```
 
-The deploy script requires a clean `main` checkout, fast-forwards from `origin/main`, installs production requirements, restarts the `com.gauravs.electro` LaunchAgent, and waits for `/healthz`. The application applies pending database migrations at startup. Keep development work in a separate feature worktree so deployment never switches or overwrites active edits.
+The installer creates a clean deployment checkout under `~/Library/Application Support/Electro/deployment` and registers a per-user LaunchAgent that checks `origin/main` every two minutes. After a merge, it fast-forwards that checkout, installs production requirements, points the `com.gauravs.electro` LaunchAgent at the deployment checkout, restarts the service, and waits for `/healthz`. The deployment checkout shares the local `.env` file and the existing database path, including when that path is relative to the development checkout. Development edits in the main working checkout remain untouched. A failed deployment restores the previous code and pauses retries for that commit.
+
+The poller logs to `~/Library/Logs/electro/auto-deploy.log` and `auto-deploy.err`. To retry a failed deployment manually, remove `~/Library/Application Support/Electro/failed-main-deployment` and kickstart `com.gauravs.electro.auto-deploy`. To deploy manually, run `scripts/deploy_main.sh` from the clean deployment checkout. The application applies pending database migrations at startup.
 
 ---
 
