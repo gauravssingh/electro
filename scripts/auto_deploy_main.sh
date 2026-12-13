@@ -29,7 +29,7 @@ if [ -n "$(git -C "${DEPLOY_ROOT}" status --porcelain)" ]; then
     exit 1
 fi
 
-git -C "${DEPLOY_ROOT}" fetch --quiet origin main
+git -C "${DEPLOY_ROOT}" fetch --quiet origin
 CURRENT_COMMIT="$(git -C "${DEPLOY_ROOT}" rev-parse HEAD)"
 REMOTE_COMMIT="$(git -C "${DEPLOY_ROOT}" rev-parse origin/main)"
 DEPLOYED_COMMIT=""
@@ -54,6 +54,11 @@ fi
 
 if ! git -C "${DEPLOY_ROOT}" merge-base --is-ancestor "${CURRENT_COMMIT}" "${REMOTE_COMMIT}"; then
     echo "Deployment checkout diverged from origin/main; refusing automatic deployment." >&2
+    exit 1
+fi
+
+if ! git -C "${DEPLOY_ROOT}" merge --ff-only "${REMOTE_COMMIT}"; then
+    echo "Could not fast-forward the deployment checkout to ${REMOTE_COMMIT}." >&2
     exit 1
 fi
 
