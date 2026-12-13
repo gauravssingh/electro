@@ -200,6 +200,34 @@ Test coverage includes:
 - SQLite WAL migrations and time-series queries.
 - Frontend API route security and payload sanitization.
 
+### Browser end-to-end tests
+
+The browser suite runs Electro against a temporary SQLite database and a fake local meter poller. It does not use ELNet credentials or call the live meter.
+
+```bash
+./.venv/bin/pip install -r requirements-e2e.txt
+./.venv/bin/python -m playwright install chromium
+./.venv/bin/pytest -m e2e e2e -v
+```
+
+These tests cover dashboard loading, stale telemetry messaging, manual refresh, and changing the analytics range, including the isolated zero-balance forecast regression. Standard unit and API integration tests do not require Playwright.
+
+### Development and deployment flow
+
+Develop on a feature branch and open a pull request to `main`. GitHub Actions runs the backend and browser suites on feature branch pushes and pull requests. The active `main` ruleset requires a pull request and passing `Backend tests` and `Browser E2E` checks before merge.
+
+### Automatic macOS deployment
+
+Install the local deployment watcher once from the repository checkout:
+
+```bash
+./scripts/install_auto_deploy.sh
+```
+
+The installer creates a clean deployment checkout under `~/Library/Application Support/Electro/deployment` and registers a per-user LaunchAgent that checks `origin/main` every two minutes. After a merge, it fast-forwards that checkout, installs production requirements, points the `com.gauravs.electro` LaunchAgent at the deployment checkout, restarts the service, and waits for `/healthz`. The deployment checkout shares the local `.env` file and the existing database path, including when that path is relative to the development checkout. Development edits in the main working checkout remain untouched. A failed deployment restores the previous code and pauses retries for that commit.
+
+The poller logs to `~/Library/Logs/electro/auto-deploy.log` and `auto-deploy.err`. To retry a failed deployment manually, remove `~/Library/Application Support/Electro/failed-main-deployment` and kickstart `com.gauravs.electro.auto-deploy`. To deploy manually, run `scripts/deploy_main.sh` from the clean deployment checkout. The application applies pending database migrations at startup.
+
 ---
 
 ## 📑 Discovered Upstream Endpoints

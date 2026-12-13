@@ -10,6 +10,8 @@ LAUNCH_AGENTS_DIR="${HOME}/Library/LaunchAgents"
 PLIST_NAME="com.gauravs.electro.plist"
 TARGET_PLIST="${LAUNCH_AGENTS_DIR}/${PLIST_NAME}"
 LOG_DIR="${HOME}/Library/Logs/electro"
+SUPPORT_DIR="${HOME}/Library/Application Support/Electro"
+DATABASE_PATH_FILE="${SUPPORT_DIR}/database-path"
 
 # Virtual environment python binary
 VENV_PYTHON="${PROJECT_DIR}/.venv/bin/python"
@@ -33,6 +35,19 @@ fi
 
 BIND_ADDRESS="${ELECTRO_HOST}:${ELECTRO_PORT}"
 
+if [ -f "${DATABASE_PATH_FILE}" ]; then
+    DATABASE_PATH="$(cat "${DATABASE_PATH_FILE}")"
+else
+    DATABASE_PATH="$(cd "${PROJECT_DIR}" && "${VENV_PYTHON}" -c 'from config import Config; print(Config.ELECTRO_DB_PATH)')"
+fi
+case "${DATABASE_PATH}" in
+    /*) ;;
+    *)
+        echo "Database path must be absolute: ${DATABASE_PATH}" >&2
+        exit 1
+        ;;
+esac
+
 # Ensure log directory and LaunchAgents directory exist
 mkdir -p "${LOG_DIR}"
 mkdir -p "${LAUNCH_AGENTS_DIR}"
@@ -47,6 +62,7 @@ echo "Network binding:  ${BIND_ADDRESS}"
 sed -e "s|{{PYTHON_EXEC}}|${VENV_PYTHON}|g" \
     -e "s|{{PROJECT_DIR}}|${PROJECT_DIR}|g" \
     -e "s|{{LOG_DIR}}|${LOG_DIR}|g" \
+    -e "s|{{DATABASE_PATH}}|${DATABASE_PATH}|g" \
     -e "s|{{BIND_ADDRESS}}|${BIND_ADDRESS}|g" \
     "${SCRIPT_DIR}/com.gauravs.electro.plist.template" > "${TARGET_PLIST}"
 
