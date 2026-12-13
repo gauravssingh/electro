@@ -28,6 +28,12 @@ if [ ! -x "${VENV_PYTHON}" ]; then
     exit 1
 fi
 
+DEPLOY_PYTHON_VERSION="$("${VENV_PYTHON}" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+if [ "${DEPLOY_PYTHON_VERSION}" != "3.11" ]; then
+    echo "Python 3.11 is required to match CI; deployment checkout has ${DEPLOY_PYTHON_VERSION}." >&2
+    exit 1
+fi
+
 PREVIOUS_COMMIT="$(git -C "${PROJECT_DIR}" rev-parse HEAD)"
 git -C "${PROJECT_DIR}" fetch origin main
 git -C "${PROJECT_DIR}" merge --ff-only origin/main

@@ -75,10 +75,26 @@ if [ ! -e "${DEPLOY_DIR}/.env" ]; then
     ln -s "${PROJECT_DIR}/.env" "${DEPLOY_DIR}/.env"
 fi
 
-if [ ! -x "${DEPLOY_DIR}/.venv/bin/python" ]; then
-    python3 -m venv "${DEPLOY_DIR}/.venv"
+DEPLOY_PYTHON="${DEPLOY_DIR}/.venv/bin/python"
+DEPLOY_PYTHON_VERSION=""
+if [ -x "${DEPLOY_PYTHON}" ]; then
+    DEPLOY_PYTHON_VERSION="$("${DEPLOY_PYTHON}" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
 fi
-"${DEPLOY_DIR}/.venv/bin/python" -m pip install -r "${DEPLOY_DIR}/requirements.txt"
+
+if [ "${DEPLOY_PYTHON_VERSION}" != "3.11" ]; then
+    PYTHON_311="${ELECTRO_PYTHON_311:-$(command -v python3.11 || true)}"
+    if [ -z "${PYTHON_311}" ] || [ ! -x "${PYTHON_311}" ]; then
+        echo "Python 3.11 is required to match CI; install it or set ELECTRO_PYTHON_311." >&2
+        exit 1
+    fi
+    if [ -L "${DEPLOY_DIR}/.venv" ]; then
+        echo "Refusing to replace a symlinked deployment virtual environment." >&2
+        exit 1
+    fi
+    rm -rf "${DEPLOY_DIR}/.venv"
+    "${PYTHON_311}" -m venv "${DEPLOY_DIR}/.venv"
+fi
+"${DEPLOY_PYTHON}" -m pip install -r "${DEPLOY_DIR}/requirements.txt"
 
 install -m 755 "${SCRIPT_DIR}/auto_deploy_main.sh" "${AGENT_SCRIPT}"
 
