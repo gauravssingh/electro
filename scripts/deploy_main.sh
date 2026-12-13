@@ -10,6 +10,7 @@ SUPPORT_DIR="${HOME}/Library/Application Support/Electro"
 SERVICE_PLIST_PATH="${HOME}/Library/LaunchAgents/${SERVICE_LABEL}.plist"
 SERVICE_PLIST_BACKUP="${SUPPORT_DIR}/pre-auto-deploy-service.plist"
 SERVICE_MIGRATION_STATE="${SUPPORT_DIR}/service-migration-complete"
+DEPLOY_STATE_PATH="${SUPPORT_DIR}/last-deployed-main"
 
 CURRENT_BRANCH="$(git -C "${PROJECT_DIR}" branch --show-current)"
 if [ "${CURRENT_BRANCH}" != "main" ]; then
@@ -35,7 +36,13 @@ if [ "${DEPLOY_PYTHON_VERSION}" != "3.11" ]; then
 fi
 
 PREVIOUS_COMMIT="$(git -C "${PROJECT_DIR}" rev-parse HEAD)"
-git -C "${PROJECT_DIR}" fetch origin main
+if [ -s "${DEPLOY_STATE_PATH}" ]; then
+    RECORDED_COMMIT="$(cat "${DEPLOY_STATE_PATH}")"
+    if git -C "${PROJECT_DIR}" rev-parse --verify "${RECORDED_COMMIT}^{commit}" >/dev/null 2>&1; then
+        PREVIOUS_COMMIT="${RECORDED_COMMIT}"
+    fi
+fi
+git -C "${PROJECT_DIR}" fetch origin
 git -C "${PROJECT_DIR}" merge --ff-only origin/main
 DEPLOYED_COMMIT="$(git -C "${PROJECT_DIR}" rev-parse HEAD)"
 DEPLOY_STARTED=1
